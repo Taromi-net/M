@@ -36,3 +36,22 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify the published Aston Martin GLB
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          asset_url="${SITE_URL%/}/1958_aston_martin_dbr1.glb"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --location "$asset_url" --output /tmp/aston-martin.glb; then
+              break
+            fi
+            sleep 5
+          done
+          test -s /tmp/aston-martin.glb
+          magic="$(head -c 4 /tmp/aston-martin.glb)"
+          test "$magic" = "glTF"
+          actual_size="$(stat -c %s /tmp/aston-martin.glb)"
+          test "$actual_size" -eq 9859992
+          echo "Published GLB verified: $actual_size bytes; valid glTF header."
